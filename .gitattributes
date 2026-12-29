@@ -1,0 +1,18 @@
+# The same package on every system: Git for Windows would otherwise change the line endings.
+* text=auto eol=lf
+
+# What the package for WordPress leaves out (composer zip).
+/.gitattributes     export-ignore
+/.github            export-ignore
+/.gitignore         export-ignore
+/composer.json      export-ignore
+/composer.lock      export-ignore
+/phpcs.xml.dist     export-ignore
+/phpstan.neon.dist  export-ignore
+/phpunit.xml.dist   export-ignore
+/README.md          export-ignore
+/tests              export-ignore
+/trial.php          export-ignore
+/SECURITY.md        export-ignore
+/CONTRIBUTING.md    export-ignore
+/CHANGELOG.md       export-ignore
