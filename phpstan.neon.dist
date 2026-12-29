@@ -1,0 +1,11 @@
+# szepeviktor/phpstan-wordpress is loaded automatically by phpstan/extension-installer.
+parameters:
+	level: 6
+	paths:
+		- softpro-stagetrace.php
+		- trial.php
+		- src
+		- tests/unit
+	scanFiles:
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+	treatPhpDocTypesAsCertain: false

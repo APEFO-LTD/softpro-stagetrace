@@ -1,0 +1,226 @@
+msgid ""
+msgstr ""
+"Language: lv\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Single-site WordPress is required."
+msgstr "Nepieciešama WordPress instalācija ar vienu vietni."
+
+msgid "SoftPro Stagetrace"
+msgstr "SoftPro Stagetrace"
+
+msgid "Check the site"
+msgstr "Pārbaudīt vietni"
+
+msgid "Overview"
+msgstr "Pārskats"
+
+msgid "History"
+msgstr "Vēsture"
+
+msgid "Settings"
+msgstr "Iestatījumi"
+
+msgid "Settings saved."
+msgstr "Iestatījumi saglabāti."
+
+msgid "No recent heartbeat. Resume the worker here or use WP-CLI."
+msgstr "Pēdējā laikā nav saņemts darbības signāls. Atsāciet pārbaudi šeit vai izmantojiet WP-CLI."
+
+msgid "Pause"
+msgstr "Pauzēt"
+
+msgid "rows"
+msgstr "rindas"
+
+msgid "requests"
+msgstr "pieprasījumi"
+
+msgid "Worker unavailable. Reload to continue from the last checkpoint."
+msgstr "Pārbaudes process nav pieejams. Pārlādējiet lapu, lai turpinātu no pēdējā kontrolpunkta."
+
+msgid "Resume"
+msgstr "Atsākt"
+
+msgid "Cancel run"
+msgstr "Atcelt pārbaudi"
+
+msgid "Release checks"
+msgstr "Laidiena pārbaudes"
+
+msgid "Confirm the environment and staging hosts"
+msgstr "Apstipriniet vidi un testa vietnes resursdatorus,"
+
+msgid "to verify indexing and database traces."
+msgstr "lai pārbaudītu indeksēšanu un atsauces datubāzē."
+
+msgid "Release label"
+msgstr "Laidiena nosaukums"
+
+msgid "Compare with"
+msgstr "Salīdzināt ar"
+
+msgid "Latest baseline for this profile"
+msgstr "Šī profila jaunākais sākuma stāvoklis"
+
+msgid "Record a baseline before deployment. After deployment, verify the release. A quick check only tests the current state."
+msgstr "Pirms laidiena saglabājiet sākuma stāvokli. Pēc izvietošanas pārbaudiet laidienu. Ātrā pārbaude izvērtē tikai pašreizējo stāvokli."
+
+msgid "Record baseline"
+msgstr "Saglabāt sākuma stāvokli"
+
+msgid "Verify release"
+msgstr "Pārbaudīt laidienu"
+
+msgid "Quick check"
+msgstr "Ātrā pārbaude"
+
+msgid "Check scope"
+msgstr "Pārbaudes tvērums"
+
+msgid "Environment"
+msgstr "Vide"
+
+msgid "Choose environment"
+msgstr "Izvēlieties vidi"
+
+msgid "Production"
+msgstr "Publiskā vietne"
+
+msgid "Staging or development"
+msgstr "Testa vai izstrādes vide"
+
+msgid "Staging hosts, comma separated"
+msgstr "Testa vietņu resursdatori, atdalīti ar komatiem"
+
+msgid "Public HTTP checks"
+msgstr "Publiskas HTTP pārbaudes"
+
+msgid "Only enable requests to sites you control. Each destination can see the server IP and requested path. Checks run without browser cookies."
+msgstr "Atļaujiet pieprasījumus tikai savām vietnēm. Saņēmējs redz servera IP adresi un pieprasīto ceļu. Pārbaudes neizmanto pārlūka sīkdatnes."
+
+msgid "Allow checks on the site origin and the additional origins below"
+msgstr "Atļaut pārbaudīt šo vietni un tālāk norādītās adreses"
+
+msgid "Check public robots.txt"
+msgstr "Pārbaudīt publisko robots.txt"
+
+msgid "Additional origins, one per line"
+msgstr "Papildu vietņu adreses, katru savā rindā"
+
+msgid "Key pages, one per line"
+msgstr "Svarīgākās lapas, katru savā rindā"
+
+msgid "Database and retention"
+msgstr "Datubāze un glabāšana"
+
+msgid "Default tables, when available"
+msgstr "Noklusējuma tabulas, ja pieejamas"
+
+msgid "Exclude tables, comma separated"
+msgstr "Izslēdzamās tabulas, atdalītas ar komatiem"
+
+msgid "Additional non-sensitive table.column fields, one per line"
+msgstr "Papildu lauki bez sensitīviem datiem formātā tabula.kolonna, katru savā rindā"
+
+msgid "Report retention in days (1–365)"
+msgstr "Pārskatu glabāšanas ilgums dienās (1–365)"
+
+msgid "Maximum baseline age in days (1–90)"
+msgstr "Sākuma stāvokļa maksimālais vecums dienās (1–90)"
+
+msgid "Database windows per step (1–30)"
+msgstr "Datubāzes ierakstu grupu skaits vienā solī (1–30)"
+
+msgid "Save settings"
+msgstr "Saglabāt iestatījumus"
+
+msgid "Clear Stagetrace data"
+msgstr "Dzēst Stagetrace datus"
+
+msgid "Type DELETE to remove runs, settings, accepted findings and schedules"
+msgstr "Ievadiet DELETE, lai dzēstu pārbaudes, iestatījumus, apstiprinātos izņēmumus un grafikus"
+
+msgid "Clear data"
+msgstr "Dzēst datus"
+
+msgid "Saved runs"
+msgstr "Saglabātās pārbaudes"
+
+msgid "Results below show the original verdict at completion."
+msgstr "Zemāk redzams sākotnējais slēdziens pārbaudes pabeigšanas brīdī."
+
+msgid "Run your first check from Overview."
+msgstr "Sāciet pirmo pārbaudi sadaļā Pārskats."
+
+msgid "Acknowledgement log"
+msgstr "Izņēmumu žurnāls"
+
+msgid "Inspect the source field, correct unintended staging references and repeat the check."
+msgstr "Pārskatiet avota lauku, izlabojiet nevēlamās atsauces uz testa vietni un atkārtojiet pārbaudi."
+
+msgid "Compare registrations and saved rewrite rules on staging first."
+msgstr "Vispirms testa vidē salīdziniet reģistrētos maršrutus un saglabātos pārrakstīšanas noteikumus."
+
+msgid "Review Reading settings, robots directives and the response at the edge."
+msgstr "Pārskatiet lasīšanas iestatījumus, robotu norādes un publisko atbildi."
+
+msgid "Check the WooCommerce webhook status and delivery logs."
+msgstr "Pārbaudiet WooCommerce tīmekļa aizķeru statusu un piegādes žurnālus."
+
+msgid "Compare desktop and mobile HTML through your CDN."
+msgstr "Salīdziniet datora un mobilās versijas HTML, izmantojot CDN."
+
+msgid "Historical evidence before current acknowledgements."
+msgstr "Vēsturiskie dati pirms pašreizējo izņēmumu piemērošanas."
+
+msgid "This baseline cannot be used to verify a release. Fix or accept the blockers, complete the unverified checks and record it again."
+msgstr "Šo sākuma stāvokli nevar izmantot laidiena pārbaudei. Novērsiet vai apstipriniet bloķējošās kļūdas, pabeidziet nepabeigtās pārbaudes un saglabājiet to vēlreiz."
+
+msgid "Coverage"
+msgstr "Pārbaudes aptvērums"
+
+msgid "Page snapshots"
+msgstr "Lapu momentuzņēmumi"
+
+msgid "Map response codes"
+msgstr "Pāradresācijas kartes atbilžu kodi"
+
+msgid "Findings"
+msgstr "Konstatējumi"
+
+msgid "Show all"
+msgstr "Rādīt visu"
+
+msgid "Edit post"
+msgstr "Rediģēt ierakstu"
+
+msgid "Evidence"
+msgstr "Pārbaudes dati"
+
+msgid "Reason for accepting this finding for up to 30 days"
+msgstr "Pamatojums izņēmumam uz laiku līdz 30 dienām"
+
+msgid "Revoke"
+msgstr "Atsaukt"
+
+msgid "Accept finding"
+msgstr "Apstiprināt izņēmumu"
+
+msgid "Previous"
+msgstr "Iepriekšējais"
+
+msgid "Next"
+msgstr "Nākamais"
+
+msgid "Redacted exports"
+msgstr "Eksports ar aizklātiem datiem"
+
+msgid "Unsupported export format."
+msgstr "Neatbalstīts eksporta formāts."
+
+msgid "Access denied or expired form. Reload the page."
+msgstr "Piekļuve liegta vai veidlapas derīguma termiņš beidzies. Pārlādējiet lapu."
+
+msgid "Use index, noindex, 200 (status only), 404 or 410. The previous any policy also means 200."
+msgstr "Lietojiet index, noindex, 200 (tikai statuss), 404 vai 410. Iepriekšējais apzīmējums any arī nozīmē 200."
