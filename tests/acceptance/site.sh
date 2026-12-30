@@ -44,8 +44,10 @@ expect() {
 	done
 	shift
 	local patterns=("$@") problems=()
+	# A quick check always prints JSON and has no option for it.
+	[ "${command[0]}" = quick ] || command+=(--format=json)
 
-	wp stagetrace "${command[@]}" --format=json >"$work/out.json" 2>"$work/err.txt" || code=$?
+	wp stagetrace "${command[@]}" >"$work/out.json" 2>"$work/err.txt" || code=$?
 	[ "$code" = "$wanted" ] || problems+=("exit code $code instead of $wanted")
 	if ! jq -r '.findings[] | [.severity, .check, .message] | join(" ")' "$work/out.json" >"$work/findings.txt" 2>/dev/null; then
 		problems+=("no JSON: $(head -c 600 "$work/err.txt")")

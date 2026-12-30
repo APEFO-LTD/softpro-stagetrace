@@ -54,6 +54,8 @@ st_lab_assert($r->verdict()==='blocker'&&$r->findings()[0]->id==='','Production 
 $p['environment']='staging';st_lab_assert(Jobs::run('quick',$p)->counts()['blocker']===0,'Expected staging noindex');
 update_option('blog_public','1');$p['environment']='production';
 update_option('stlab_big',str_repeat('x',530000),false);
-st_lab_assert(Jobs::run('quick',$p)->counts()['not-verified']>0,'Oversized field makes coverage incomplete');
+st_lab_assert(Jobs::run('quick',$p)->counts()['not-verified']===0,'Oversized field without the staging host is clean');
+update_option('stlab_big',str_repeat('x',530000).' stage.example.org',false);
+st_lab_assert(Jobs::run('quick',$p)->counts()['not-verified']===1,'Oversized field with the staging host makes coverage incomplete');
 delete_option('stlab_big');
 Store::reset();echo "FREE COMPLETE\n";

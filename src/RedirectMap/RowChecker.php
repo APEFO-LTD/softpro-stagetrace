@@ -128,6 +128,9 @@ final class RowChecker {
 
 	/** A page that answers 200 is right only when a missing address would look different. */
 	private function page( string $url, Response $response ): RowResult {
+		if ( '' !== $response->error ) {
+			return new RowResult( Severity::NotVerified, $response->error );
+		}
 		$canonical = null === $response->canonical ? null : Url::move( Url::resolve( $url, $response->canonical ), $this->moves );
 		if ( null !== $canonical && ! Url::same( $canonical, $url ) ) {
 			return new RowResult( Severity::Warning, "The canonical of the page names $canonical" );

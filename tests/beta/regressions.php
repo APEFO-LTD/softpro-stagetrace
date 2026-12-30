@@ -9,6 +9,7 @@
 use SoftPro\Stagetrace\{Checker, Jobs, Network, Profile, Report, Store};
 use SoftPro\Stagetrace\Admin\Export;
 use SoftPro\Stagetrace\RedirectMap\Url;
+use SoftPro\Stagetrace\State\SiteState;
 
 if ( 'local' !== wp_get_environment_type() || 'YES' !== getenv( 'STAGETRACE_DISPOSABLE' ) ) {
 	throw new RuntimeException( 'Use a disposable local site.' );
@@ -62,6 +63,24 @@ $expect( ! str_contains( $report->json(), 'canary-value' ) && ! str_contains( $r
 delete_option( 'stlab_payment_token' );
 wp_delete_post( $post, true );
 $expect( 'pass' === Jobs::run( 'verify', $p )->verdict(), 'the clean site passes again' );
+
+// A row above 512 KiB is not read. The database still says whether it holds the staging host.
+update_option( 'stlab_large', str_repeat( 'x', 530000 ), false );
+$large  = (int) $wpdb->get_var( "SELECT option_id FROM $wpdb->options WHERE option_name = 'stlab_large'" );
+$report = Jobs::run( 'verify', $p );
+$expect( 'pass' === $report->verdict(), 'a large row without the staging host is clean', $messages( $report ) );
+update_option( 'stlab_large', str_repeat( 'x', 530000 ) . $link, false );
+$report = Jobs::run( 'verify', $p );
+$expect( 'not-verified' === $report->verdict() && str_contains( $messages( $report ), "options — 1 row holds a staging host in more than 512 KiB of text. Values not read. Check by hand (IDs $large)" ), 'a large row with it is named', $messages( $report ) );
+delete_option( 'stlab_large' );
+$post   = wp_insert_post( array( 'post_title' => 'Long', 'post_status' => 'publish', 'post_content' => str_repeat( "<a href=\"$link\">x</a> ", 1100 ) ) );
+$report = Jobs::run( 'verify', $p );
+$expect( 'blocker' === $report->verdict() && str_contains( $messages( $report ), "1100 host references · stage.example.org (IDs $post)" ), 'a long page full of staging links is named', $messages( $report ) );
+// PCRE gives up on this text when it compiles its patterns.
+wp_update_post( array( 'ID' => $post, 'post_content' => 'A mention of stage.example.org. //' . str_repeat( 'a.', 250000 ) ) );
+$report = Jobs::run( 'verify', $p );
+$expect( ( ini_get( 'pcre.jit' ) ? 'blocker' : 'warning' ) === $report->verdict(), 'text that cannot be searched for a link counts as one', $messages( $report ) );
+wp_delete_post( $post, true );
 
 // Tables the baseline had.
 $wpdb->query( "CREATE TABLE {$wpdb->prefix}redirection_items (id INT PRIMARY KEY, url TEXT, action_data TEXT, status VARCHAR(11))" );
@@ -174,6 +193,16 @@ $expect( false === $ends( "<script>f.srcdoc='<html></html>';</script><p>T</p>" )
 $expect( false === $ends( '<!-- </html> --><p>T</p>' ) && false === $ends( '<textarea></html></textarea><p>T</p>' ) && false === $ends( '<iframe srcdoc="<p>T</p></html>"></iframe><p>T</p>' ), 'nor does one in a comment, a field or an attribute' );
 $expect( true === $ends( "<script>f.srcdoc='<html></html>';</script><p>T</p></body></HTML>\n<!-- Cached -->" ), 'a page that has both is complete' );
 
+// Why the HTML of a page was not checked. Its header is known all the same.
+$answer = static fn( array $more ): array => Network::inspect( 'https://www.example.org/', $more + array( 'status' => 200, 'body' => '<html><head><title>T</title></head><body><p>T</p></body></html>', 'type' => 'text/html', 'robots' => 'noindex', 'link' => '' ) );
+$why    = static fn( array $more ): string => $answer( $more )['error'] ?? '';
+$expect( str_contains( $why( array( 'type' => 'application/json' ) ), 'did not answer with an HTML page' ), 'another type of answer is named', $why( array( 'type' => 'application/json' ) ) );
+$expect( str_contains( $why( array( 'body' => '' ) ), 'is empty' ), 'an empty page too', $why( array( 'body' => '' ) ) );
+$expect( str_contains( $why( array( 'body' => str_repeat( 'x', 2097153 ), 'truncated' => true ) ), 'larger than 2 MiB' ), 'and a page above the limit', $why( array( 'body' => str_repeat( 'x', 2097153 ), 'truncated' => true ) ) );
+$expect( str_contains( $why( array( 'truncated' => true, 'compressed' => true ) ), 'compressed' ), 'and one that arrives compressed', $why( array( 'truncated' => true, 'compressed' => true ) ) );
+$expect( str_contains( $why( array( 'truncated' => true ) ), 'did not arrive complete' ), 'and one that breaks off on the way', $why( array( 'truncated' => true ) ) );
+$expect( true === ( $answer( array( 'truncated' => true ) )['header_noindex'] ?? null ), 'noindex in the header of such a page is found' );
+
 // The robots rule and the canonical, as a search engine reads them.
 $read = static fn( string $html ): array => Network::inspect( 'https://www.example.org/a/', array( 'status' => 200, 'body' => $html, 'type' => 'text/html', 'robots' => '', 'link' => '' ) );
 $expect( true === $read( '<br><b>Deprecated</b>: x<html><head><title>T</title><meta name="robots" content="noindex"></head><body>T</body></html>' )['noindex'], 'a noindex below a PHP notice is found' );
@@ -248,6 +277,24 @@ $expect( str_contains( $messages( $report ), '1 cached pages are older than the 
 touch( $copy, $ended + 5 );
 $report = Jobs::run( 'verify', $p );
 $expect( 'pass' === $report->verdict(), 'a copy made later is not', $messages( $report ) );
+$report = Jobs::run( 'quick', $p );
+$expect( 'pass' === $report->verdict() && str_contains( $messages( $report ), 'note: Cached pages not compared' ), 'a quick check has no release time and says so', $messages( $report ) );
+$many = dirname( $copy ) . '/many/';
+mkdir( $many );
+for ( $i = 0; $i < 5100; $i++ ) {
+	touch( "$many$i.html", $ended + 5 );
+}
+$report = Jobs::run( 'verify', $p );
+$expect( 'pass' === $report->verdict(), 'a cache of more than 5,000 files is read to its end', $messages( $report ) );
+touch( "{$many}5099.html", $ended );
+$report = Jobs::run( 'verify', $p );
+$expect( str_contains( $messages( $report ), '1 cached pages are older than the release' ), 'and an old copy in it is found', $messages( $report ) );
+$cache = static fn( float $seconds ): string => implode( ' // ', array_map( static fn( $f ) => $f->severity->value . ': ' . $f->message, ( new SiteState( $wpdb ) )->cache( $ended, $seconds ) ) );
+$expect( str_starts_with( $cache( 0.0 ), 'not-verified: Reading the cache of WP Rocket took longer than' ), 'a cache that takes too long says so', $cache( 0.0 ) );
+symlink( $copy, "{$many}link.html" );
+$expect( str_starts_with( $cache( 10.0 ), 'not-verified: The cache folder of WP Rocket holds a link or a file that cannot be read' ), 'and so does one with a link', $cache( 10.0 ) );
+array_map( 'unlink', (array) glob( $many . '*.html' ) );
+rmdir( $many );
 unlink( $copy );
 rmdir( dirname( $copy ) );
 rmdir( WP_ROCKET_CACHE_PATH );

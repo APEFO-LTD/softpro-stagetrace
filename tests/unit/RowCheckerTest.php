@@ -47,6 +47,7 @@ final class RowCheckerTest extends TestCase {
 	/** @return array<string,array{0:array<string,Response|list<Response>>,1:MapRow,2:?Severity,3:string,4?:MissingPages}> */
 	public static function rows(): array {
 		$page    = new Response( 200 );
+		$unread  = new Response( 200, error: 'The page is larger than 2 MiB.' );
 		$to      = static fn( string $path, int $status = 301 ): Response => new Response( $status, $path );
 		$blocker = Severity::Blocker;
 		$warning = Severity::Warning;
@@ -83,6 +84,9 @@ final class RowCheckerTest extends TestCase {
 			'leaves for a host outside the map'      => array( array( '/a/' => $to( 'https://other.test/x' ) ), self::row( '/a/', '/b/' ), $blocker, 'other.test' ),
 			'canonical names another page'           => array( array( '/a/' => $to( '/b/' ), '/b/' => new Response( 200, canonical: self::HOME . '/c/' ) ), self::row( '/a/', '/b/' ), $warning, 'canonical' ),
 			'relative canonical of the page itself'  => array( array( '/a/' => $to( '/b/' ), '/b/' => new Response( 200, canonical: '/b/' ) ), self::row( '/a/', '/b/' ), null, '' ),
+			'target that was not read'               => array( array( '/a/' => $to( '/b/' ), '/b/' => $unread ), self::row( '/a/', '/b/' ), $unknown, 'larger than 2 MiB' ),
+			'wrong page that was not read'           => array( array( '/a/' => $to( '/c/' ), '/c/' => $unread ), self::row( '/a/', '/b/' ), $blocker, '/c/' ),
+			'should be removed, but was not read'    => array( array( '/a/' => $unread ), self::row( '/a/', null, 410 ), $blocker, '200' ),
 			'home expected, but 404s go there too'   => array( array( '/a/' => $to( '/' ), '/' => $page ), self::row( '/a/', '/' ), $unknown, 'missing address', MissingPages::SentToHome ),
 			'home expected'                          => array( array( '/a/' => $to( '/' ), '/' => $page ), self::row( '/a/', '/' ), null, '' ),
 			'200 proves nothing, no canonical'       => array( array( '/a/' => $to( '/b/' ), '/b/' => $page ), self::row( '/a/', '/b/' ), $unknown, 'missing address', MissingPages::AnswerOk ),

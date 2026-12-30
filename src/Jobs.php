@@ -344,9 +344,9 @@ final class Jobs {
 			}
 		}
 		if ( defined( 'WP_ROCKET_CACHE_PATH' ) && 'baseline' !== $j['mode'] ) {
-			$j['coverage']['cache'] = 'Local cache age';
+			$j['coverage']['cache'] = $j['since'] ? 'Local cache age' : 'Not compared. No release time';
 			try {
-				if ( ! $j['since'] ) {
+				if ( ! $j['since'] && 'quick' !== $j['mode'] ) {
 					self::issue( $j, 'not-verified', 'cache', 'Set a release time or record a baseline to compare cache files.' );
 				} else {
 					self::add( $j, ...$state->cache( $j['since'] ) );
@@ -395,7 +395,7 @@ final class Jobs {
 					}
 				}
 				$j['snapshot']['tables'] = $db['tables'];
-				unset( $j['db']['groups'], $j['db']['withheld'] );
+				unset( $j['db']['groups'], $j['db']['withheld'], $j['db']['large'] );
 			}
 		}
 		$j['phase']            = 'finish';
@@ -527,8 +527,10 @@ final class Jobs {
 			'url'    => $url,
 			'status' => $facts['status'],
 		);
-		if ( isset( $facts['error'] ) ) {
-			self::issue( $j, 'not-verified', 'http', $facts['error'], $context );
+		// A page that could not be read still has a status, an address and a header.
+		$unread = $facts['error'] ?? '';
+		if ( '' !== $unread && ( 200 !== $facts['status'] || ! empty( $r['challenge'] ) ) ) {
+			self::issue( $j, 'not-verified', 'http', $unread, $context );
 			return;
 		}
 		$expected = is_numeric( $task['expect'] ) ? (int) $task['expect'] : 200;
@@ -541,6 +543,13 @@ final class Jobs {
 		if ( 200 !== $expected || 200 !== $facts['status'] ) {
 			return;
 		}
+		if ( 'index' === $task['expect'] && ( $facts['noindex'] ?? $facts['header_noindex'] ) ) {
+			self::issue( $j, 'blocker', 'indexing', 'Expected an indexable page, found noindex.', $context );
+		}
+		if ( '' !== $unread ) {
+			self::issue( $j, 'not-verified', 'http', $unread, $context );
+			return;
+		}
 		$old = $j['before']['pages'][ $url ] ?? null;
 		if ( ! $facts['complete'] && ! empty( $old['complete'] ) ) {
 			self::issue( $j, 'blocker', 'http', 'The page breaks off before its end. It did not in the baseline. Look for a PHP error.', $context );
@@ -549,9 +558,6 @@ final class Jobs {
 		}
 		if ( $p['hosts'] && ! $p['advanced'] && 'production' === $p['environment'] && ( new HostMatcher( explode( ',', $p['hosts'] ) ) )->count( implode( ' ', $facts['canonical'] ) ) ) {
 			self::issue( $j, 'blocker', 'canonical', 'Staging host in the canonical URL.', $context );
-		}
-		if ( 'index' === $task['expect'] && $facts['noindex'] ) {
-			self::issue( $j, 'blocker', 'indexing', 'Expected an indexable page, found noindex.', $context );
 		}
 		if ( 'noindex' === $task['expect'] && ! $facts['noindex'] ) {
 			self::issue( $j, 'warning', 'indexing', 'Expected noindex is missing.', $context, true );
