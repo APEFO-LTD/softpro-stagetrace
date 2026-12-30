@@ -70,6 +70,7 @@ final class DatabaseScanner {
 					'batches'  => 0,
 					'groups'   => array(),
 					'withheld' => array(),
+					'large'    => array(),
 					'unknown'  => array(),
 					'excluded' => 0,
 					'after'    => null,
@@ -188,7 +189,7 @@ final class DatabaseScanner {
 		}
 		$bytes  = implode( '+', $limits );
 		$found  = implode( ' OR ', $likes );
-		$select = "CASE WHEN ($guard) THEN CASE WHEN NOT ($open) THEN CASE WHEN ($found) THEN 2 ELSE 0 END WHEN ($bytes)>524288 THEN -1 WHEN ($found) THEN 1 ELSE 0 END ELSE 0 END AS hit";
+		$select = "CASE WHEN ($guard) AND ($found) THEN CASE WHEN NOT ($open) THEN 2 WHEN ($bytes)>524288 THEN 3 ELSE 1 END ELSE 0 END AS hit";
 		$sql    = 'SELECT ' . implode( ',', $fields ) . ',' . $select . $db->prepare( ' FROM %i WHERE ', $table ) . $where . $db->prepare( ' ORDER BY %i ASC LIMIT %d', $key, 250 );
 		$batch  = $db->get_results( $sql, ARRAY_A );
 		if ( $this->failed() || ! is_array( $batch ) ) {
@@ -204,19 +205,12 @@ final class DatabaseScanner {
 			}
 			$s['after'] = $id;
 			++$s['rows'];
-			if ( -1 === (int) $row['hit'] ) {
-				$s['large'][ $name ] ??= array();
-				if ( count( $s['large'][ $name ] ) < 5 ) {
-					$s['large'][ $name ][] = (int) $id;
-				}
-				$s['unknown'][ $name ] = 'Rows above 512 KiB omitted. Sample row IDs ' . implode( ', ', $s['large'][ $name ] );
-				continue;
-			}
 			if ( ! $row['hit'] ) {
 				continue;
 			}
-			if ( 2 === (int) $row['hit'] ) {
-				$w          = $s['withheld'][ $name ] ?? array(
+			if ( 1 !== (int) $row['hit'] ) {
+				$reason     = 2 === (int) $row['hit'] ? 'withheld' : 'large';
+				$w          = $s[ $reason ][ $name ] ?? array(
 					'count' => 0,
 					'ids'   => array(),
 					'state' => '',
@@ -225,7 +219,7 @@ final class DatabaseScanner {
 				if ( ++$w['count'] <= 5 ) {
 					$w['ids'][] = (int) ( $row['post_id'] ?? $id );
 				}
-				$s['withheld'][ $name ] = $w;
+				$s[ $reason ][ $name ] = $w;
 				continue;
 			}
 			$projection = implode( ',', array_map( fn( $c ) => $db->prepare( '%i', $c ), $columns ) );
@@ -245,11 +239,7 @@ final class DatabaseScanner {
 				$row['type_registered'] = post_type_exists( $row['post_type'] ) ? '1' : '';
 			}
 			foreach ( $data as $column => $value ) {
-				$value = (string) $value;
-				if ( strlen( $value ) > 32768 && substr_count( $value, '.' ) > 2000 ) {
-					$s['unknown'][ $name ] = 'High-density content exceeded the matching budget.';
-					continue;
-				}
+				$value   = (string) $value;
 				$plain   = html_entity_decode( rawurldecode( rawurldecode( $value ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 				$plain   = str_ireplace( array( '\\/', '\\u002f', '\\u003a', '\\u0040' ), array( '/', '/', ':', '@' ), $plain );
 				$matches = $this->matcher->find( $plain );
@@ -264,7 +254,8 @@ final class DatabaseScanner {
 
 						$linked = false;
 						foreach ( array_keys( $hosts ) as $host ) {
-							if ( preg_match( '~//(?:[^\s"\'<>/?#@]{1,512}@)?(?:[a-z0-9-]+\.)*' . preg_quote( $host, '~' ) . '~i', $plain ) ) {
+							// Text that is too long to search for a link counts as one.
+							if ( 0 !== preg_match( '~//(?:[^\s"\'<>/?#@]{1,512}@)?(?:[a-z0-9-]+\.)*' . preg_quote( $host, '~' ) . '~i', $plain ) ) {
 								$linked = true;
 							}
 						}
@@ -312,6 +303,9 @@ final class DatabaseScanner {
 			$state = $w['state'];
 			unset( $w['state'] );
 			$out[] = new Finding( Severity::Warning, 'traces', sprintf( '%s — %d %s a staging host under a protected name. Values not read. Check by hand (IDs %s)', $name, $w['count'], 1 === $w['count'] ? 'row holds' : 'rows hold', implode( ', ', $w['ids'] ) ), $w, "$name / protected", $state );
+		}
+		foreach ( $s['large'] as $name => $w ) {
+			$out[] = new Finding( Severity::NotVerified, 'traces', sprintf( '%s — %d %s a staging host in more than 512 KiB of text. Values not read. Check by hand (IDs %s)', $name, $w['count'], 1 === $w['count'] ? 'row holds' : 'rows hold', implode( ', ', $w['ids'] ) ), acceptable:false );
 		}
 		foreach ( $s['unknown'] as $name => $reason ) {
 			$out[] = new Finding( Severity::NotVerified, 'traces', "$name — $reason", acceptable:false );

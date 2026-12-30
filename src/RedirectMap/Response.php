@@ -21,7 +21,7 @@ final class Response {
 	 * @param int|null    $retry_after Seconds the server asked to wait.
 	 * @param bool        $challenge   Whether a bot check answered instead of the page.
 	 * @param float       $seconds     Time the answer took.
-	 * @param string      $error       Why there was no answer.
+	 * @param string      $error       Why there was no answer, or why the page was not read.
 	 */
 	public function __construct(
 		public readonly int $status,
@@ -46,7 +46,7 @@ final class Response {
 	}
 
 	public static function canonical_in( string $html ): ?string {
-		$html = (string) preg_replace( '/<!--.*?-->/s', '', $html );
+		$html = preg_replace( '/<!--.*?-->/s', '', $html ) ?? $html;
 		preg_match_all( '/<link\s[^>]*>/i', $html, $links );
 		foreach ( $links[0] as $link ) {
 			if ( 'canonical' === strtolower( self::attribute( $link, 'rel' ) ) ) {

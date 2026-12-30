@@ -46,17 +46,21 @@ final class SiteState {
 	 * Cached pages of WP Rocket for this host.
 	 *
 	 * @param int|null $release Unix time of the release.
+	 * @param float    $seconds Time to read the folder.
 	 * @return list<Finding>
 	 */
-	public function cache( ?int $release ): array {
+	public function cache( ?int $release, float $seconds = 10.0 ): array {
 		$root = defined( 'WP_ROCKET_CACHE_PATH' ) ? (string) constant( 'WP_ROCKET_CACHE_PATH' ) : '';
 		if ( ! $root ) {
 			return array();
 		}
+		if ( null === $release ) {
+			return array( new Finding( Severity::Note, 'cache', 'Cached pages not compared: a quick check has no release time. Record a baseline before the release to find old copies after it.' ) );
+		}
 		$host  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		$path  = trailingslashit( $root ) . $host . '/' . trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
 		$dirs  = realpath( $path ) && realpath( $root ) && str_starts_with( realpath( $path ) . '/', trailingslashit( realpath( $root ) ) . $host . '/' ) && is_readable( $path ) ? array( $path ) : array();
-		$files = 0;
+		$end   = microtime( true ) + $seconds;
 		$empty = new Finding( Severity::Note, 'cache', 'WP Rocket holds no cached page of this site' );
 		if ( ! $dirs && ! file_exists( $path ) && is_dir( $root ) && is_readable( $root ) ) {
 			return array( $empty );
@@ -64,21 +68,21 @@ final class SiteState {
 		if ( ! $dirs ) {
 			return array( new Finding( Severity::NotVerified, 'cache', 'Site cache directory unavailable.' ) );
 		}
-		if ( null === $release ) {
-			return array( new Finding( Severity::Note, 'cache', 'Not checked: the time of the release is not known, because no baseline was recorded before it' ) );
-		}
 		$sets = array_fill_keys( array( 'desktop', 'mobile' ), array( 'old' => 0, 'fresh' => 0 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- short counters.
 		foreach ( $dirs as $dir ) {
 			foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD ) as $file ) {
-				if ( ++$files > 5000 || $file->isLink() || ! $file->isReadable() ) {
-					return array( new Finding( Severity::NotVerified, 'cache', 'Cache sample incomplete or unsafe path.' ) );
+				if ( microtime( true ) >= $end ) {
+					return array( new Finding( Severity::NotVerified, 'cache', 'Reading the cache of WP Rocket took longer than 10 seconds. Purge the cache and repeat the check.' ) );
+				}
+				if ( $file->isLink() || ! $file->isReadable() ) {
+					return array( new Finding( Severity::NotVerified, 'cache', 'The cache folder of WP Rocket holds a link or a file that cannot be read. Its pages were not compared.' ) );
 				}
 				if ( 'html' === $file->getExtension() ) {
 					++$sets[ str_contains( $file->getFilename(), '-mobile' ) ? 'mobile' : 'desktop' ][ $file->getMTime() < $release ? 'old' : 'fresh' ];
 				}
 			}
 		}
-		if ( ! $files || ! ( array_sum( $sets['desktop'] ) + array_sum( $sets['mobile'] ) ) ) {
+		if ( ! ( array_sum( $sets['desktop'] ) + array_sum( $sets['mobile'] ) ) ) {
 			return array( $empty );
 		}
 		return CacheCheck::judge( $sets['desktop'], $sets['mobile'] );

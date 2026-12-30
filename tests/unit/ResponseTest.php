@@ -47,6 +47,7 @@ final class ResponseTest extends TestCase {
 			'other links first' => array( '<link rel="stylesheet" href="/x.css"><link rel="canonical" href="/a/">', '/a/' ),
 			'in a comment'      => array( '<!-- <link rel="canonical" href="/old/"> --><p>x</p>', null ),
 			'none'              => array( '<head></head>', null ),
+			'long comment'      => array( '<!--' . str_repeat( 'x', 1500000 ) . '--><link rel="canonical" href="/a/">', '/a/' ),
 		);
 	}
 }

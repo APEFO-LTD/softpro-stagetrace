@@ -39,6 +39,15 @@ add_action(
 	}
 );
 
+// Styles inside the page, as performance plugins write them.
+add_action(
+	'wp_head',
+	static function (): void {
+		echo '<style>', str_repeat( '.a{color:red}', (int) get_option( 'fixture_styles', 0 ) ), '</style>';
+	},
+	0
+);
+
 add_action(
 	'template_redirect',
 	static function (): void {

@@ -26,11 +26,11 @@ No registration or remote service is required. Checks do not edit site content, 
 
 = Scope and privacy =
 
-The local scan checks selected fields in posts, post metadata, options, terms, term metadata and supported plugin tables. It excludes many sensitive keys, users, orders and arbitrary tables by default. Fields with a protected name (for example a password or token) are never read into the report: if one of them holds a staging host, only the row numbers are shown and you check it by hand. It cannot certify the entire database. Explicitly added fields must contain non-sensitive public content. Rows over 512 KiB and unsupported schemas can produce a not-verified result.
+The local scan checks selected fields in posts, post metadata, options, terms, term metadata and supported plugin tables. It excludes many sensitive keys, users, orders and arbitrary tables by default. Fields with a protected name (for example a password or token) are never read into the report: if one of them holds a staging host, only the row numbers are shown and you check it by hand. It cannot certify the entire database. Explicitly added fields must contain non-sensitive public content. A staging host in more than 512 KiB of text is shown by its row number, and you check it by hand. An unsupported schema can produce a not-verified result.
 
 Reports may contain site addresses, public paths, numeric identifiers, software versions, administrator references and acknowledgement reasons. Never enter secrets or personal data. Only administrators with manage_options should have access. Exports reduce detail. Review them before sharing. CLI output is intended for private logs.
 
-Local mode makes no external verification requests. Enabling HTTP or running a network map sends GET requests with the server IP and plugin user agent to the configured origins. A network map may probe a generated missing path. Use only sites you control, public read-only paths and exact origins. Exclude all private, transactional and signed URLs. The remote operator may log requests. HTTP requires supported DNS, cURL and DOM. A refused or incomplete request cannot confirm a page.
+Local mode makes no external verification requests. Enabling HTTP or running a network map sends GET requests with the server IP and plugin user agent to the configured origins. A network map may probe a generated missing path. Use only sites you control, public read-only paths and exact origins. Exclude all private, transactional and signed URLs. The remote operator may log requests. HTTP requires supported DNS, cURL and DOM. Up to 2 MiB of a page are read. A refused or incomplete request cannot confirm a page.
 
 The latest ten runs are normally retained for up to 30 days by default. Adjust retention in Settings. Up to 15 additional recent profile baselines may be retained within the same time limit. A paused or failed check can be resumed for one hour, after that start it again. Daily cleanup requires working WP-Cron. Reset clears plugin data. Deactivation pauses work. Deleting the plugin removes its own data.
 
@@ -77,6 +77,9 @@ Ask in the support forum of this plugin on WordPress.org. Do not post passwords,
 * Do not verify a key URL while WP Rocket, a CDN or a proxy still holds a copy from before the release. Warn when a page cache is on that cannot be read.
 * Report a page that breaks off before its end, for example after a PHP error.
 * Do not verify a page when the HTML parser stops before its end. A byte that is not UTF-8 no longer cuts a page short.
+* Read pages of up to 2 MiB. Say why a page could not be read and report its status, its redirect and a noindex header all the same.
+* Report a database row with more than 512 KiB of text only when it holds a staging host.
+* Compare all files of the WP Rocket cache, not only 5,000. A quick check knows no release time and no longer asks for one.
 * Find a noindex tag that a PHP notice or other stray output has pushed out of the page head.
 * Compare the query of a canonical link and accept the canonical of a site with plain permalinks.
 * Count a redirect outside the confirmed scope as an answer, not as a refusal. It no longer stops the remaining checks.

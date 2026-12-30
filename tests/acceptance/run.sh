@@ -75,6 +75,12 @@ sql --execute="UPDATE wp_posts SET post_content = 'https://staging.test/', post_
 expect 'a form of a switched-off plugin is not shown' 0 "${trace[@]}" -- '^warning traces posts\.post_content · 1 host reference '
 reset_site
 
+sql --execute="INSERT INTO wp_options (option_name, option_value, autoload) VALUES ('big_list', REPEAT('x', 600000), 'off')"
+expect 'a large row without the staging address is no finding' 0 "${trace[@]}" --
+sql --execute="UPDATE wp_options SET option_value = CONCAT(option_value, 'https://staging.test/') WHERE option_name = 'big_list'"
+expect 'a large row with the staging address is named' 4 "${trace[@]}" -- '^not-verified traces options — 1 row holds a staging host in more than 512 KiB of text\. Values not read\. Check by hand \(IDs [0-9]+\)$'
+reset_site
+
 sql --execute="UPDATE wp_posts SET post_content = 'https://staging.test/ https://staging.test/a http://old.test' WHERE post_name = 'about'"
 expect 'two staging hosts are told apart' 2 verify --staging-host=staging.test,old.test,never.test -- '^not-verified baseline ' '^blocker traces posts\.post_content · 3 host references · staging\.test, old\.test \(IDs [0-9]+\)$'
 reset_site
@@ -184,6 +190,7 @@ in_web touch --date='2020-01-01' "$cache/about/index-mobile.html" "$cache/guide/
 expect 'only the desktop cache was purged' 2 "${trace[@]}" -- '^blocker cache .*mobile directory contains 2 older files'
 in_web touch --date='2020-01-01' "$cache/about/index-http.html" "$cache/guide/index.html"
 expect 'no cache was purged' 0 "${trace[@]}" -- '^warning cache 4 cached pages'
+expect 'a quick check has no release time to compare the cache with' 0 quick "${scope[@]}" -- '^note cache Cached pages not compared'
 accept_found "${trace[@]}"
 expect 'accepted: old cache after this release' 0 "${trace[@]}" -- "^accepted cache 4 cached pages .*$accepted"
 sleep 1
@@ -266,6 +273,19 @@ expect 'map: staging answers for the public address before a launch' 2 "${quick[
 	'^not-verified map The page opens; the redirect from the old domain can be checked only after the launch: 1 row \(line 4\)' \
 	'^warning map WordPress does not know the target.*\(line 5\)' \
 	'^blocker map Line 5, /lost/: Should open, but answers 404'
+
+map <<'CSV'
+old_url,expected_url
+/old-about/,/about/
+/old-wrong/,/about/
+CSV
+wrong='^blocker map Line 3, /old-wrong/: Leads to http://shop\.test/guide/ '
+wp option update fixture_styles 80000 >/dev/null
+expect 'map: a megabyte of styles before the canonical' 2 "${quick[@]}" -- "$wrong"
+wp option update fixture_styles 200000 >/dev/null
+expect 'map: a page that is too large to read still has an address' 2 "${quick[@]}" -- "$wrong" \
+	'^not-verified map The page is larger than 2 MiB\. Its HTML was not checked: 1 row \(line 2\)'
+wp option delete fixture_styles >/dev/null
 
 name='map: an interrupted run continues'
 if [[ "$name" == *"$only"* ]]; then

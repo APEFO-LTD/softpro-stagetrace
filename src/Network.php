@@ -17,6 +17,8 @@ final class Network {
 	public const OUTSIDE = 'It redirects outside the confirmed scope';
 	/** The only query that is requested: a page of a site with plain permalinks. */
 	private const NUMBERED = '/^(?:p|page_id|cat|product_id)=\d+$/D';
+	/** Bytes of an answer that are read: 2 MiB. Pages with styles inside have more than one. */
+	private const LIMIT = 2097152;
 	/**
 	 * @param list<string> $origins
 	 */
@@ -141,7 +143,7 @@ final class Network {
 				array(
 					'timeout'             => 5,
 					'redirection'         => 0,
-					'limit_response_size' => 524289,
+					'limit_response_size' => self::LIMIT + 1,
 					'sslverify'           => true,
 					'headers'             => $headers,
 					'cookies'             => array(),
@@ -167,19 +169,36 @@ final class Network {
 				'error'  => self::OUTSIDE,
 			);
 		}
-		$retry = $get( 'retry-after' );
+		$retry  = $get( 'retry-after' );
+		$packed = ! in_array( strtolower( $get( 'content-encoding' ) ), array( '', 'identity' ), true );
 		return array(
-			'status'    => $status,
-			'location'  => $location,
-			'body'      => $body,
-			'robots'    => implode( "\n", (array) wp_remote_retrieve_header( $r, 'x-robots-tag' ) ),
-			'link'      => $get( 'link' ),
-			'type'      => strtolower( $get( 'content-type' ) ),
-			'retry'     => min( 300, max( 0, ctype_digit( $retry ) ? (int) $retry : (int) strtotime( $retry ) - time() ) ),
-			'age'       => max( 0, (int) $get( 'age' ) ),
-			'challenge' => $get( 'cf-mitigated' ) === 'challenge',
-			'truncated' => strlen( $body ) > 524288 || ( (int) $get( 'content-length' ) > strlen( $body ) ) || ! in_array( strtolower( $get( 'content-encoding' ) ), array( '', 'identity' ), true ),
+			'status'     => $status,
+			'location'   => $location,
+			'body'       => $body,
+			'robots'     => implode( "\n", (array) wp_remote_retrieve_header( $r, 'x-robots-tag' ) ),
+			'link'       => $get( 'link' ),
+			'type'       => strtolower( $get( 'content-type' ) ),
+			'retry'      => min( 300, max( 0, ctype_digit( $retry ) ? (int) $retry : (int) strtotime( $retry ) - time() ) ),
+			'age'        => max( 0, (int) $get( 'age' ) ),
+			'challenge'  => $get( 'cf-mitigated' ) === 'challenge',
+			'compressed' => $packed,
+			'truncated'  => $packed || strlen( $body ) > self::LIMIT || (int) $get( 'content-length' ) > strlen( $body ),
 		);
+	}
+	/**
+	 * Why the HTML of an answer was not read. Empty when it was.
+	 *
+	 * @param array<string,mixed> $r
+	 */
+	public static function unread( array $r ): string {
+		return match ( true ) {
+			! str_contains( $r['type'], 'html' )  => 'The address did not answer with an HTML page',
+			'' === $r['body']                     => 'The page is empty. Look for a PHP error',
+			! empty( $r['compressed'] )           => 'The server compressed the page although the request asked for plain text. Its HTML was not checked',
+			strlen( $r['body'] ) > self::LIMIT    => 'The page is larger than 2 MiB. Its HTML was not checked',
+			! empty( $r['truncated'] )            => 'The page did not arrive complete. Its HTML was not checked',
+			default                               => '',
+		};
 	}
 	/**
 	 * @param array<string,mixed> $r
@@ -195,8 +214,10 @@ final class Network {
 		if ( 200 !== $status ) {
 			return $facts + array( 'location' => $r['location'] ?? '' );
 		}
-		if ( ! empty( $r['truncated'] ) || ! str_contains( $r['type'], 'html' ) || empty( $r['body'] ) || ! class_exists( 'DOMDocument' ) ) {
-			return $facts + array( 'error' => 'Incomplete HTML or DOM unavailable' );
+		$facts['header_noindex'] = self::noindex( $r['robots'] );
+		$unread                  = class_exists( 'DOMDocument' ) ? self::unread( $r ) : 'The PHP extension DOM is missing. HTML cannot be checked';
+		if ( '' !== $unread ) {
+			return $facts + array( 'error' => $unread );
 		}
 		// Without a word the parser drops all text after a byte that is not UTF-8 (libxml 2.13+) and stops at 256 nested elements.
 		$body = function_exists( 'mb_scrub' ) ? mb_scrub( $r['body'], 'UTF-8' ) : $r['body'];
@@ -208,8 +229,7 @@ final class Network {
 		if ( ! $xpath->query( '//comment()[.="stagetrace-end"]' )->length ) {
 			return $facts + array( 'error' => 'The HTML could not be read to its end' );
 		}
-		$facts['header_noindex'] = self::noindex( $r['robots'] );
-		$robots                  = '';
+		$robots = '';
 		// Google also obeys a tag that stray output has pushed out of the head.
 		foreach ( $xpath->query( '//meta[@name][not(ancestor::noscript or ancestor::template)]' ) as $tag ) {
 			if ( $tag instanceof \DOMElement && in_array( strtolower( $tag->getAttribute( 'name' ) ), array( 'robots', 'googlebot' ), true ) ) {

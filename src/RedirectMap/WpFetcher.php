@@ -21,9 +21,8 @@ final class WpFetcher implements Fetcher {
 		if ( null !== $canonical ) {
 			$canonical = Network::clean( Url::resolve( $url, Network::utf8( $canonical ) ) );
 		}
-		if ( $html && ! empty( $r['truncated'] ) && ! str_contains( strtolower( $r['body'] ), '</head>' ) ) {
-			return new Response( 0, error:'Incomplete document head' );
-		}
-		return new Response( $r['status'], $r['location'] ?? null, $canonical, ! empty( $r['retry'] ) ? $r['retry'] : null, $r['challenge'] ?? false, microtime( true ) - $start, $r['error'] ?? '' );
+		// A canonical stands in the head. The rest of the page is not needed.
+		$unread = $html && null === $canonical && false === stripos( $r['body'], '</head>' ) ? Network::unread( $r ) : '';
+		return new Response( $r['status'], $r['location'] ?? null, $canonical, ! empty( $r['retry'] ) ? $r['retry'] : null, $r['challenge'] ?? false, microtime( true ) - $start, $r['error'] ?? $unread );
 	}
 }
